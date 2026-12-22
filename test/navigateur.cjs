@@ -34,7 +34,12 @@ const site = http.createServer((q, r) => { const f = path.join(web, decodeURICom
       // hors ligne
       await p.evaluate(() => navigator.serviceWorker.register('sw.js').then(() => navigator.serviceWorker.ready).then(() => true)); // l’app ne l’enregistre qu’en https
       await p.waitForFunction(async () => !!(await caches.match('kit/modules/xlndr-socle.js', { ignoreSearch: true })) && !!(await caches.match('kit/themes/pastel/theme.css')));
-      await p.reload(); await ctx.setOffline(true); await p.reload(); await pret(); assert.match(await p.textContent('#board'), /Ana12/, 'partie gardée hors ligne'); await ctx.setOffline(false);
+      await p.reload(); await pret();
+      // le réseau tombe pour de vrai : le serveur s'arrête (la coupure simulée de Playwright fait planter WebKit)
+      const port = site.address().port; await new Promise(r => { site.close(r); site.closeAllConnections(); });
+      await assert.rejects(fetch(SITE), 'le serveur est bien coupé');
+      await p.reload(); await pret(); assert.match(await p.textContent('#board'), /Ana12/, 'partie gardée hors ligne');
+      await new Promise(r => site.listen(port, '127.0.0.1', r));
       assert.ok(!dehors.some(x => /donnees/.test(x)), 'aucune mesure envoyée'); assert.deepStrictEqual(errs, [], nom); await ctx.close(); console.log('✅', MOTEUR, nom);
     }
   } finally { await nav.close(); site.close(); }
