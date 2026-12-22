@@ -1,4 +1,4 @@
-/* xlndr lab · socle · branchement automatique v1.0.0 (identique dans chaque app). Une app n'écrit plus ce code elle-même.
+/* xlndr lab · socle · branchement automatique v1.1.0 (identique dans chaque app). Une app n'écrit plus ce code elle-même.
  * Posé par l'outil du socle, en dernier : <script src="kit/modules/xlndr-socle.js" data-app="feuille-de-score" data-nom="Feuille de score" data-accent="#ffb703" defer></script>
  * Dans la page, un bouton suffit : data-xs="compte" | "pixous" | "themes" | "choix". Il reste caché si la pièce manque.
  * Fait tout seul : compte, pixous et droits, thèmes possédés ou prêtés, achat d'un thème en pixous, hors ligne.
@@ -20,11 +20,13 @@
     Array.prototype.forEach.call(document.querySelectorAll('[data-xs]'), function (b) {
       var quoi = b.getAttribute('data-xs');
       if (quoi === 'pixous') { if (P()) P().badge(b); else b.hidden = true; return; }
-      b.hidden = !actions[quoi]; if (actions[quoi]) b.addEventListener('click', function () { actions[quoi](); });
+      b.hidden = !actions[quoi];
     });
+    // Un seul écouteur : un bouton dessiné plus tard par l'app marche aussi.
+    document.addEventListener('click', function (e) { var b = e.target && e.target.closest && e.target.closest('[data-xs]'), f = b && actions[b.getAttribute('data-xs')]; if (f) f(); });
     if (window.XlndrCompte) XlndrCompte.init({ app: APP, nom: NOM, accent: D.accent, onChange: change });
     if (P()) P().init({ app: APP, nom: NOM, onChange: change });
-    if ('serviceWorker' in navigator && location.protocol === 'https:' && !window.Capacitor) navigator.serviceWorker.register('sw.js').catch(function () {});
+    if ('serviceWorker' in navigator && location.protocol === 'https:' && !window.Capacitor) navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).catch(function () {});
   }
   window.addEventListener('xk-achat', function (e) {
     var t = e.detail || {}, o = 'theme:' + t.id;

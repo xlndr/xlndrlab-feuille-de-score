@@ -10,16 +10,16 @@
 <title>Feuille de score · xlndr lab</title>
 <!-- Kit commun xlndr lab : thème (DA) choisi dans kit/themes/<id>/. Changer de DA = changer data-theme. -->
 <!-- socle:scripts:debut (posé par le socle, ne pas modifier ici) -->
-<script src="kit/modules/saison.js"></script>
-<script src="kit/xlndr-kit.js" data-app="feuille-de-score" data-theme="feuille-de-score"></script>
-<script src="xlndr-compte.js" defer></script>
-<script src="kit/droits.js" defer></script>
-<script src="kit/modules/droits-calcul.js" defer></script>
-<script src="kit/modules/xlndr-pixous.js" defer></script>
-<script src="kit/modules/xlndr-labo.js" data-app="feuille-de-score" defer></script>
-<script src="kit/modules/xlndr-consent.js" data-app="feuille-de-score" data-v="1" defer></script>
-<script src="kit/modules/xlndr-install.js" data-app="feuille-de-score" defer></script>
-<script src="kit/modules/xlndr-socle.js" data-app="feuille-de-score" data-nom="Feuille de score" data-accent="#ffb703" defer></script>
+<script src="kit/modules/saison.js?v=cc540519"></script>
+<script src="kit/xlndr-kit.js?v=c3e05f47" data-app="feuille-de-score" data-theme="feuille-de-score"></script>
+<script src="xlndr-compte.js?v=98122feb" defer></script>
+<script src="kit/droits.js?v=9992b904" defer></script>
+<script src="kit/modules/droits-calcul.js?v=b21f5e93" defer></script>
+<script src="kit/modules/xlndr-droits.js?v=a1ecc0c1" defer></script>
+<script src="kit/modules/xlndr-labo.js?v=af93bab4" data-app="feuille-de-score" defer></script>
+<script src="kit/modules/xlndr-consent.js?v=265dfb94" data-app="feuille-de-score" data-v="1" defer></script>
+<script src="kit/modules/xlndr-install.js?v=583f320a" data-app="feuille-de-score" defer></script>
+<script src="kit/modules/xlndr-socle.js?v=12abb353" data-app="feuille-de-score" data-nom="Feuille de score" data-accent="#ffb703" defer></script>
 <!-- socle:scripts:fin -->
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -74,7 +74,7 @@ th{font-size:.8rem;opacity:.8;overflow:hidden;text-overflow:ellipsis;max-width:7
     <div class="row"><label>Score cible (facultatif) <input id="target" type="number" inputmode="numeric" style="width:6em" placeholder="ex. 100"></label></div>
   </div>
   <div class="row"><button class="grow" id="start">Commencer la partie</button></div>
-  <p class="note">Tout reste sur ton téléphone. Aucun compte, aucune donnée envoyée.</p>
+  <p class="note">Tes prénoms et tes scores restent sur ton téléphone. Pas besoin de compte.</p>
 </section>
 
 <section id="game" class="hide">
@@ -91,13 +91,15 @@ th{font-size:.8rem;opacity:.8;overflow:hidden;text-overflow:ellipsis;max-width:7
   <h2>Réglages</h2>
   <div class="row">
     <button class="sec" id="share">📤 Partager</button>
-    <button class="sec" data-xs="themes">🎨 Thèmes</button><button class="sec" data-xs="compte" hidden>👤 Compte</button><button class="sec" data-xs="pixous" hidden></button><button class="sec" data-xs="choix">🔒 Mes choix</button>
+    
     <button class="sec" id="reset">🔁 Même équipe, scores à 0</button>
     <button class="sec" id="newgame">🆕 Nouvelle partie</button>
   </div>
   <p class="note" id="msg"></p>
-  <p class="note"><a href="legal.html" style="color:inherit">Mentions légales et confidentialité</a></p>
 </section>
+
+<div class="row"><button class="sec" data-xs="themes">🎨 Thèmes</button><button class="sec" data-xs="compte" hidden>👤 Compte</button><button class="sec" data-xs="pixous" hidden></button><button class="sec" data-xs="choix">🔒 Mes choix</button></div>
+<p class="note"><a href="legal.html" style="color:inherit">Mentions légales et confidentialité</a></p>
 </main>
 <script>
 (function(){

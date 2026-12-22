@@ -17,6 +17,12 @@ jobs:
         run: node www/kit/outils/heritage.js
       - run: node www/kit/outils/index-themes.js --verifier
       - run: node www/kit/outils/droits.js --verifier
+      - name: L'app marche dans Chromium et WebKit (moteur de Safari)
+        run: |
+          npm install --no-save --no-package-lock playwright@1.63.0
+          npx playwright install --with-deps chromium webkit
+          node test/navigateur.cjs
+          MOTEUR=webkit node test/navigateur.cjs
       - if: github.event_name == 'pull_request'
         run: node www/kit/outils/voie.js --base "origin/${{ github.base_ref }}"
   publier:

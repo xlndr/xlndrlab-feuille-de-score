@@ -15,5 +15,6 @@
  "exceptions": [],
  "passe": {
   "ordre": 4
- }
+ },
+ "version_depart": "0.2.0"
 }
