@@ -1,0 +1,20 @@
+{
+ "format": "xlndr-app/v1",
+ "app": "feuille-de-score",
+ "nom": "Feuille de score",
+ "version": "0.2.0",
+ "adresse": "feuille-de-score.xlndrlab.online",
+ "origines": [
+  "https://feuille-de-score.xlndrlab.online"
+ ],
+ "theme": "feuille-de-score",
+ "accent": "#ffb703",
+ "consentement": 1,
+ "options": [],
+ "migration": 1765880000,
+ "exceptions": [],
+ "passe": {
+  "ordre": 4
+ },
+ "version_depart": "0.2.0"
+}

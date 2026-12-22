@@ -1,0 +1,8 @@
+{
+  "id": "feuille-de-score",
+  "nom": "Feuille de score",
+  "description": "Identité de la Feuille de score : nuit bleue, ambre.",
+  "acces": "base",
+  "barre": "#1f2a44",
+  "apercu": ["#1f2a44", "#ffb703", "#3a4a73", "#7bd389"]
+}
