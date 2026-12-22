@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Score">
+<meta name="theme-color" content="#1f2a44">
+<title>Feuille de score · xlndr lab</title>
+<!-- Kit commun xlndr lab : thème (DA) choisi dans kit/themes/<id>/. Changer de DA = changer data-theme. -->
+<!-- socle:scripts:debut (posé par le socle, ne pas modifier ici) -->
+<script src="kit/modules/saison.js"></script>
+<script src="kit/xlndr-kit.js" data-app="feuille-de-score" data-theme="feuille-de-score"></script>
+<script src="xlndr-compte.js" defer></script>
+<script src="kit/droits.js" defer></script>
+<script src="kit/modules/droits-calcul.js" defer></script>
+<script src="kit/modules/xlndr-pixous.js" defer></script>
+<script src="kit/modules/xlndr-labo.js" data-app="feuille-de-score" defer></script>
+<script src="kit/modules/xlndr-consent.js" data-app="feuille-de-score" data-v="1" defer></script>
+<script src="kit/modules/xlndr-install.js" data-app="feuille-de-score" defer></script>
+<script src="kit/modules/xlndr-socle.js" data-app="feuille-de-score" data-nom="Feuille de score" data-accent="#ffb703" defer></script>
+<!-- socle:scripts:fin -->
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<style>
+:root{--bg:var(--xk-fond,#1f2a44);--card:var(--xk-papier,#2c3a5e);--btn:var(--xk-accent-2,#3a4a73);--acc:var(--xk-accent,#ffb703);--txt:var(--xk-texte,#fff);--ok:var(--xk-succes,#7bd389);--ink:var(--xk-encre,#222)}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;background:linear-gradient(var(--xk-fond,#1f2a44),var(--xk-fond-2,#1f2a44)) fixed;font-family:system-ui,-apple-system,sans-serif;background:var(--bg);color:var(--txt);min-height:100vh;padding:env(safe-area-inset-top) 12px calc(env(safe-area-inset-bottom) + 12px)}
+main{max-width:560px;margin:0 auto}
+h1{font-size:1.35rem;margin:14px 0;text-align:center}
+h2{font-size:1rem;margin:16px 0 6px}
+button{touch-action:manipulation;font:inherit;border:0;border-radius:14px;padding:12px 16px;background:var(--acc);color:var(--ink);font-weight:700;cursor:pointer}
+button.sec{background:var(--btn);color:var(--txt)}
+button:disabled{opacity:.4}
+input,select{font:inherit;font-size:1rem;border-radius:12px;border:0;padding:10px;background:#fff;color:#222;max-width:100%}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:8px 0}
+.row>*{flex:0 0 auto}.grow{flex:1 1 auto!important}
+.card{background:var(--card);border-radius:16px;padding:12px;margin:10px 0}
+.pl{display:flex;align-items:center;gap:8px;margin:6px 0}
+.pl input{flex:1;min-width:0}
+.hide{display:none!important}
+.board{display:flex;flex-direction:column;gap:8px}
+.p{display:flex;align-items:center;gap:10px;background:var(--card);border-radius:16px;padding:12px 14px}
+.p .rk{font-size:1.4rem;width:2rem;text-align:center}
+.p .nm{flex:1;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.p .sc{font-size:2rem;font-weight:800;color:var(--acc);font-variant-numeric:tabular-nums}
+.p.lead{outline:3px solid var(--acc)}
+table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+th,td{padding:6px 4px;text-align:center;border-bottom:1px solid #fff2}
+th{font-size:.8rem;opacity:.8;overflow:hidden;text-overflow:ellipsis;max-width:70px;white-space:nowrap}
+.scroll{overflow-x:auto}
+.ent{display:flex;align-items:center;gap:6px;margin:6px 0}
+.ent label{flex:1;font-weight:700;overflow:hidden;text-overflow:ellipsis}
+.ent input{width:6.5em;text-align:center;font-size:1.3rem}
+.ent button{padding:10px 13px}
+.note{font-size:.85rem;opacity:.8}
+.win{text-align:center;font-size:1.2rem;font-weight:800;background:var(--acc);color:var(--ink);border-radius:16px;padding:14px;margin:10px 0}
+</style>
+</head>
+<body>
+<main>
+<h1>📝 Feuille de score</h1>
+
+<section id="setup" class="hide">
+  <div class="card">
+    <h2>Joueur·euses</h2>
+    <div id="plist"></div>
+    <div class="row"><button class="sec" id="addp">+ Ajouter</button></div>
+  </div>
+  <div class="card">
+    <h2>Règle</h2>
+    <div class="row"><label>Qui gagne ? <select id="mode"><option value="high">Le plus de points</option><option value="low">Le moins de points</option></select></label></div>
+    <div class="row"><label>Score cible (facultatif) <input id="target" type="number" inputmode="numeric" style="width:6em" placeholder="ex. 100"></label></div>
+  </div>
+  <div class="row"><button class="grow" id="start">Commencer la partie</button></div>
+  <p class="note">Tout reste sur ton téléphone. Aucun compte, aucune donnée envoyée.</p>
+</section>
+
+<section id="game" class="hide">
+  <div id="winner"></div>
+  <div class="board" id="board"></div>
+  <div class="row"><button class="grow" id="newround">+ Nouvelle manche</button><button class="sec" id="undo">↩ Annuler</button></div>
+  <div class="card hide" id="entry">
+    <h2 id="enttitle">Manche</h2>
+    <div id="entlist"></div>
+    <div class="row"><button class="grow" id="entok">Valider</button><button class="sec" id="entno">Fermer</button></div>
+  </div>
+  <h2>Détail par manche</h2>
+  <div class="card scroll"><table id="tbl"></table></div>
+  <h2>Réglages</h2>
+  <div class="row">
+    <button class="sec" id="share">📤 Partager</button>
+    <button class="sec" data-xs="themes">🎨 Thèmes</button><button class="sec" data-xs="compte" hidden>👤 Compte</button><button class="sec" data-xs="pixous" hidden></button><button class="sec" data-xs="choix">🔒 Mes choix</button>
+    <button class="sec" id="reset">🔁 Même équipe, scores à 0</button>
+    <button class="sec" id="newgame">🆕 Nouvelle partie</button>
+  </div>
+  <p class="note" id="msg"></p>
+  <p class="note"><a href="legal.html" style="color:inherit">Mentions légales et confidentialité</a></p>
+</section>
+</main>
+<script>
+(function(){
+'use strict';
+var KEY='xlndr-feuille-score-v1';
+var S=load()||{players:['',''],rounds:[],mode:'high',target:null,started:false};
+var $=function(i){return document.getElementById(i)};
+function load(){try{return JSON.parse(localStorage.getItem(KEY))}catch(e){return null}}
+var memOnly=false;
+function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){memOnly=true;$('msg').textContent='⚠ Sauvegarde impossible sur ce navigateur : les scores seront perdus si tu fermes la page.'}}
+function totals(){return S.players.map(function(_,i){return S.rounds.reduce(function(a,r){return a+(r[i]||0)},0)})}
+function esc(t){var d=document.createElement('div');d.textContent=t;return d.innerHTML}
+function nm(i){return S.players[i].trim()||('Joueur '+(i+1))}
+function show(){
+  $('setup').classList.toggle('hide',S.started);
+  $('game').classList.toggle('hide',!S.started);
+  S.started?drawGame():drawSetup();
+}
+function drawSetup(){
+  var h='';
+  S.players.forEach(function(p,i){h+='<div class="pl"><input data-i="'+i+'" value="'+esc(p).replace(/"/g,'&quot;')+'" placeholder="Joueur '+(i+1)+'" maxlength="20" autocomplete="off"><button class="sec" data-del="'+i+'" aria-label="Retirer">✕</button></div>'});
+  $('plist').innerHTML=h;
+  $('mode').value=S.mode;$('target').value=S.target==null?'':S.target;
+  $('addp').disabled=S.players.length>=12;
+}
+function drawGame(){
+  var t=totals(),idx=t.map(function(_,i){return i});
+  idx.sort(function(a,b){return S.mode==='high'?t[b]-t[a]:t[a]-t[b]});
+  var medals=['🥇','🥈','🥉'],h='';
+  idx.forEach(function(i,r){
+
+  });
+  var rk=[];idx.forEach(function(i,r){rk[r]=(r>0&&t[idx[r-1]]===t[i])?rk[r-1]:r});
+  h='';
+  idx.forEach(function(i,r){
+    var lead=S.rounds.length&&rk[r]===0;
+    h+='<div class="p'+(lead?' lead':'')+'"><div class="rk">'+(rk[r]<3?medals[rk[r]]:(rk[r]+1))+'</div><div class="nm">'+esc(nm(i))+'</div><div class="sc">'+t[i]+'</div></div>';
+  });
+  $('board').innerHTML=h;
+  var w='';
+  if(S.target!=null&&S.rounds.length){
+    var hit=t.some(function(v){return v>=S.target});
+    if(hit){var best=idx[0];w='<div class="win">🎉 Cible de '+S.target+' atteinte · '+esc(nm(best))+' est en tête avec '+t[best]+'</div>'}
+  }
+  $('winner').innerHTML=w;
+  var th='<tr><th>#</th>'+S.players.map(function(_,i){return '<th>'+esc(nm(i))+'</th>'}).join('')+'</tr>';
+  S.rounds.forEach(function(r,k){th+='<tr><td>'+(k+1)+'</td>'+S.players.map(function(_,i){return '<td>'+(r[i]||0)+'</td>'}).join('')+'</tr>'});
+  th+='<tr><th>Total</th>'+t.map(function(v){return '<th style="opacity:1;font-size:1rem">'+v+'</th>'}).join('')+'</tr>';
+  $('tbl').innerHTML=th;
+  $('undo').disabled=!S.rounds.length;
+}
+function openEntry(){
+  var h='';
+  S.players.forEach(function(_,i){h+='<div class="ent"><label for="e'+i+'">'+esc(nm(i))+'</label><button class="sec" data-sg="'+i+'">±</button><input id="e'+i+'" type="number" inputmode="numeric" placeholder="0"></div>'});
+  $('entlist').innerHTML=h;$('enttitle').textContent='Manche '+(S.rounds.length+1);
+  $('entry').classList.remove('hide');$('newround').classList.add('hide');
+  var f=$('e0');if(f)f.focus();
+}
+function closeEntry(){$('entry').classList.add('hide');$('newround').classList.remove('hide')}
+document.addEventListener('click',function(e){
+  var b=e.target.closest('button');if(!b)return;
+  if(b.dataset.del!==undefined){S.players.splice(+b.dataset.del,1);while(S.players.length<2)S.players.push('');save();drawSetup()}
+  if(b.dataset.sg!==undefined){var el=$('e'+b.dataset.sg);var v=el.value;el.value=v?String(-Number(v)):'-';if(v===''){el.value=''}}
+});
+document.addEventListener('input',function(e){if(e.target.dataset&&e.target.dataset.i!==undefined){S.players[+e.target.dataset.i]=e.target.value;save()}});
+$('addp').onclick=function(){S.players.push('');save();drawSetup()};
+$('mode').onchange=function(){S.mode=this.value;save()};
+$('target').onchange=function(){var v=parseInt(this.value,10);S.target=isNaN(v)?null:v;save()};
+$('start').onclick=function(){S.started=true;S.rounds=[];save();LB('parties');show()};
+$('newround').onclick=openEntry;
+$('entno').onclick=closeEntry;
+$('entok').onclick=function(){
+  var r=S.players.map(function(_,i){var v=parseInt($('e'+i).value,10);return isNaN(v)?0:v});
+  S.rounds.push(r);save();LB('manches');closeEntry();drawGame();
+};
+$('undo').onclick=function(){S.rounds.pop();save();drawGame()};
+/* Mode mesure : un thème verrouillé s'essaie le temps de la session. Tout le reste (compte, droits, thèmes, consentement, hors ligne) vient du socle. */
+addEventListener('xs-achat',function(e){if(window.XK&&XK.essayer)XK.essayer(e.detail.id)});
+var LB=function(k,n){try{window.XlndrLabo&&XlndrLabo.compter(k,n)}catch(e){}};
+$('reset').onclick=function(){if(confirm('Remettre les scores à 0 ?')){S.rounds=[];save();drawGame()}};
+$('newgame').onclick=function(){if(confirm('Revenir à la liste des joueur·euses ?')){S.started=false;S.rounds=[];save();show()}};
+$('share').onclick=function(){
+  var t=totals(),idx=t.map(function(_,i){return i}).sort(function(a,b){return S.mode==='high'?t[b]-t[a]:t[a]-t[b]});
+  var txt='📝 Scores ('+S.rounds.length+' manches)\n'+idx.map(function(i,r){return (r+1)+'. '+nm(i)+' : '+t[i]}).join('\n');
+  LB('partages');
+  if(navigator.share){navigator.share({text:txt}).catch(function(){})}
+  else if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(txt).then(function(){$('msg').textContent='Scores copiés ✔'},function(){$('msg').textContent=txt})}
+  else{$('msg').textContent=txt}
+};
+show();
+})();
+</script>
+</body>
+</html>

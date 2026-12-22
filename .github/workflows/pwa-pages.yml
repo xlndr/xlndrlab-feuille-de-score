@@ -1,0 +1,36 @@
+name: Contrôles et publication
+on:
+  pull_request:
+  workflow_dispatch:
+  push:
+    branches: [main]
+permissions: { contents: read }
+jobs:
+  controles:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: L'app hérite de tout le socle (sinon, pas de publication)
+        run: node www/kit/outils/heritage.js
+      - run: node www/kit/outils/index-themes.js --verifier
+      - run: node www/kit/outils/droits.js --verifier
+      - if: github.event_name == 'pull_request'
+        run: node www/kit/outils/voie.js --base "origin/${{ github.base_ref }}"
+  publier:
+    needs: controles
+    # Rien n'est publié tant que le dépôt est privé : le rendre public est le choix du pilote.
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && !github.event.repository.private
+    runs-on: ubuntu-latest
+    concurrency: { group: pages, cancel-in-progress: true }
+    permissions: { contents: read, pages: write, id-token: write }
+    environment: { name: github-pages, url: "${{ steps.d.outputs.page_url }}" }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with: { path: www }
+      - id: d
+        uses: actions/deploy-pages@v4
