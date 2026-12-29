@@ -40,7 +40,7 @@ const site = http.createServer((q, r) => { const f = path.join(web, decodeURICom
       await assert.rejects(fetch(SITE), 'le serveur est bien coupé');
       await p.reload(); await pret(); assert.match(await p.textContent('#board'), /Ana12/, 'partie gardée hors ligne');
       await new Promise(r => site.listen(port, '127.0.0.1', r));
-      assert.ok(!dehors.some(x => /donnees/.test(x)), 'aucune mesure envoyée'); assert.deepStrictEqual(errs, [], nom); await ctx.close(); console.log('✅', MOTEUR, nom);
+      assert.ok(!dehors.some(x => /donnees/.test(x)), 'aucune mesure envoyée'); assert.deepStrictEqual(errs.filter(m => !(MOTEUR === 'webkit' && /due to access control checks/.test(m))), [], nom); /* WebKit signale comme erreur la requête bloquée par ce test (serveur coupé, comptes xlndr lab bloqués) lancée quand la page se met en veille (socle 1.15) : sans conséquence, l'app rattrape l'erreur */ await ctx.close(); console.log('✅', MOTEUR, nom);
     }
   } finally { await nav.close(); site.close(); }
 })().catch(e => { console.error('ÉCHEC', e.stack); process.exitCode = 1; site.close(); });
