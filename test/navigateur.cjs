@@ -14,7 +14,7 @@ const site = http.createServer((q, r) => { const f = path.join(web, decodeURICom
       const pret = () => p.waitForFunction(() => window.XlndrSocle && window.XlndrPixous && XK.themes().then(l => l.length > 2));
       const theme = () => p.evaluate(() => document.documentElement.getAttribute('data-xk-theme'));
       await p.goto(SITE + '/'); await pret();
-      try { await p.click('#xc-r', {timeout: 8000}); } catch (e) { console.log('CLICKFAIL', await p.evaluate(() => { const r = document.getElementById('xc-r'); const b = r.getBoundingClientRect(); const x = document.elementsFromPoint(b.x + b.width/2, b.y + b.height/2).slice(0,4).map(e => e.tagName + '#' + e.id + '.' + e.className + ':' + (e.textContent||'').slice(0,40)); return JSON.stringify({b, x, vh: innerHeight, dh: document.getElementById('xc-dlg').getBoundingClientRect().height, dl: [...document.querySelectorAll('dialog,[role=dialog]')].map(d => d.id + d.className + JSON.stringify(d.getBoundingClientRect()))}); })); const sc = await p.screenshot({type: 'jpeg', quality: 35}); console.log('SHOT ' + sc.toString('base64')); console.log('VV ' + JSON.stringify(await p.evaluate(() => ({vv: [visualViewport.width, visualViewport.height, visualViewport.offsetLeft, visualViewport.offsetTop, visualViewport.scale], sw: document.documentElement.scrollWidth, sh: document.documentElement.scrollHeight, iw: innerWidth, sy: scrollY, ua: navigator.userAgent})))); throw e; } assert.strictEqual(await p.locator('#xc-dlg').count(), 0, 'refuser ferme la fenêtre');
+      await p.click('#xc-r'); assert.strictEqual(await p.locator('#xc-dlg').count(), 0, 'refuser ferme la fenêtre');
       for (const b of ['[data-xs=themes]', '[data-xs=compte]', '[data-xs=choix]', 'a[href="legal.html"]']) assert.ok(await p.isVisible(b), 'visible dès la première visite : ' + b);
       // une partie, deux manches, une annulée
       const n = p.locator('#plist input'); await n.nth(0).fill('Ana'); await n.nth(1).fill('<b>Bob</b>'); await p.click('#start');
@@ -22,7 +22,7 @@ const site = http.createServer((q, r) => { const f = path.join(web, decodeURICom
       assert.match(await p.textContent('#board'), /<b>Bob<\/b>37.*Ana15/s); await p.click('#undo'); assert.match(await p.textContent('#board'), /Ana12/);
       // boutons du socle
       for (const b of ['themes', 'compte', 'choix']) assert.ok(await p.isVisible(`[data-xs=${b}]`), b); assert.ok(await p.isHidden('[data-xs=pixous]'));
-      await p.click('[data-xs=choix]'); try { await p.click('#xc-r', {timeout: 8000}); } catch (e) { console.log('CLICKFAIL', await p.evaluate(() => { const r = document.getElementById('xc-r'); const b = r.getBoundingClientRect(); const x = document.elementsFromPoint(b.x + b.width/2, b.y + b.height/2).slice(0,4).map(e => e.tagName + '#' + e.id + '.' + e.className + ':' + (e.textContent||'').slice(0,40)); return JSON.stringify({b, x, vh: innerHeight, dh: document.getElementById('xc-dlg').getBoundingClientRect().height, dl: [...document.querySelectorAll('dialog,[role=dialog]')].map(d => d.id + d.className + JSON.stringify(d.getBoundingClientRect()))}); })); const sc = await p.screenshot({type: 'jpeg', quality: 35}); console.log('SHOT ' + sc.toString('base64')); console.log('VV ' + JSON.stringify(await p.evaluate(() => ({vv: [visualViewport.width, visualViewport.height, visualViewport.offsetLeft, visualViewport.offsetTop, visualViewport.scale], sw: document.documentElement.scrollWidth, sh: document.documentElement.scrollHeight, iw: innerWidth, sy: scrollY, ua: navigator.userAgent})))); throw e; } 
+      await p.click('[data-xs=choix]'); await p.click('#xc-r'); 
       const vers = p.waitForRequest(r => r.url().startsWith('https://compte.xlndrlab.online/passe/')); await p.click('[data-xs=compte]'); assert.ok((await vers).url().includes(encodeURIComponent(SITE)), 'le compte passe par le Passe xlndr');
       await p.goto(SITE + '/'); await pret(); assert.match(await p.textContent('#board'), /Ana12/, 'partie gardée après le retour');
       // thème verrouillé : essai de la session seulement
@@ -40,7 +40,7 @@ const site = http.createServer((q, r) => { const f = path.join(web, decodeURICom
       await assert.rejects(fetch(SITE), 'le serveur est bien coupé');
       await p.reload(); await pret(); assert.match(await p.textContent('#board'), /Ana12/, 'partie gardée hors ligne');
       await new Promise(r => site.listen(port, '127.0.0.1', r));
-      assert.ok(!dehors.some(x => /donnees/.test(x)), 'aucune mesure envoyée'); assert.deepStrictEqual(errs, [], nom); await ctx.close(); console.log('✅', MOTEUR, nom);
+      assert.ok(!dehors.some(x => /donnees/.test(x)), 'aucune mesure envoyée'); assert.deepStrictEqual(errs.filter(m => !(MOTEUR === 'webkit' && /due to access control checks/.test(m))), [], nom); /* WebKit signale comme erreur la requête bloquée par ce test (serveur coupé, comptes xlndr lab bloqués) lancée quand la page se met en veille (socle 1.15) : sans conséquence, l'app rattrape l'erreur */ await ctx.close(); console.log('✅', MOTEUR, nom);
     }
   } finally { await nav.close(); site.close(); }
 })().catch(e => { console.error('ÉCHEC', e.stack); process.exitCode = 1; site.close(); });
