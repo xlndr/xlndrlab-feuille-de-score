@@ -136,14 +136,15 @@ summary{cursor:pointer;font-weight:700;min-height:44px;line-height:44px}
 <script>
 (function(){
 'use strict';
-var KEY='xlndr-feuille-score-v1',HKEY='xlndr-feuille-score-histo-v1',HMAX=50;
+var KEY='xlndr-feuille-score-v1',HKEY='xlndr-feuille-score-histo-v1',HMAX=500;
 /* Un jeu tout prêt fixe qui gagne, le score qui finit la partie et, au Mölkky, le retour après dépassement. */
 var JEUX={libre:{nom:'Libre'},molkky:{nom:'Mölkky',mode:'high',target:50,retour:25},petanque:{nom:'Pétanque',mode:'high',target:13},belote:{nom:'Belote',mode:'high',target:1000}};
 var $=function(i){return document.getElementById(i)};
 function lire(k){try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}}
 function ecrire(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){$('msg').textContent='⚠ Sauvegarde impossible sur ce navigateur : les scores seront perdus si tu fermes la page.'}}
 var S=lire(KEY)||{players:['',''],rounds:[],mode:'high',target:null,started:false};
-if(!JEUX[S.preset])S.preset='libre'; // partie commencée avec la version 0.2
+var ancienne=!JEUX[S.preset]; // partie commencée avec la version 0.2
+if(ancienne)S.preset='libre';
 var H=lire(HKEY);if(!Array.isArray(H))H=[];
 var edit=null; // numéro de la manche en cours de correction
 function neuf(){return Date.now().toString(36)+Math.random().toString(36).slice(2,6)}
@@ -172,6 +173,7 @@ function bilan(){
 }
 /* L'historique suit la partie : ajoutée quand elle finit, retirée si on annule ou corrige. */
 function suivre(b){
+  if(S.started&&S.id===null&&!b.gagne.length){S.id=neuf();save()} // partie rouverte après un effacement de l'historique
   if(!S.started||!S.id)return;
   var i=-1;H.forEach(function(g,k){if(g.id===S.id)i=k});
   if(!b.gagne.length){if(i>=0){H.splice(i,1);ecrire(HKEY,H)}return}
@@ -181,7 +183,7 @@ function suivre(b){
 }
 function drawHist(){
   $('histbox').classList.toggle('hide',!H.length);
-  var v={};
+  var v=Object.create(null); // un prénom comme « constructor » reste un prénom
   H.forEach(function(g){g.gagne.forEach(function(i){var n=g.noms[i],k=n.toLowerCase();(v[k]=v[k]||{n:n,v:0}).v++})});
   $('wins').innerHTML=Object.keys(v).map(function(k){return v[k]}).sort(function(a,b){return b.v-a.v}).map(function(x){return '<li>🏆 <b>'+esc(x.n)+'</b> : '+x.v+' victoire'+(x.v>1?'s':'')+'</li>'}).join('');
   $('games').innerHTML=H.slice(-10).reverse().map(function(g){
@@ -275,8 +277,16 @@ $('entok').onclick=function(){
   save();closeEntry();drawGame();drawHist();
 };
 $('finish').onclick=function(){if(confirm('Terminer la partie ? La personne en tête gagne.')){S.done=true;save();closeEntry();drawGame();drawHist()}};
-$('undo').onclick=function(){if(S.done)S.done=false;else S.rounds.pop();save();closeEntry();drawGame();drawHist()};
-$('wipe').onclick=function(){if(confirm('Effacer toutes les victoires et parties terminées de ce téléphone ?')){H=[];ecrire(HKEY,H);S.id=null;save();drawHist()}};
+$('undo').onclick=function(){
+  var rouvre=false;
+  if(S.done){S.done=false;rouvre=!bilan().gagne.length}
+  if(!rouvre){
+    var hors=bilan().hors,ignoree=function(k){return S.players.every(function(_,i){return hors[k+':'+i]})};
+    while(S.rounds.length&&ignoree(S.rounds.length-1))S.rounds.pop(); // manches d'après la victoire au Mölkky
+    S.rounds.pop();
+  }
+  save();closeEntry();drawGame();drawHist()};
+$('wipe').onclick=function(){if(confirm('Effacer toutes les victoires et parties terminées de ce téléphone ?')){H=[];ecrire(HKEY,H);if(bilan().gagne.length)S.id=null;save();drawHist()}};
 document.addEventListener('visibilitychange',function(){if(S.started)eveil(!bilan().gagne.length)});
 /* Mode mesure : un thème verrouillé s'essaie le temps de la session. Tout le reste (compte, droits, thèmes, consentement, hors ligne) vient du socle. */
 addEventListener('xs-achat',function(e){if(window.XK&&XK.essayer)XK.essayer(e.detail.id)});
@@ -291,7 +301,12 @@ $('share').onclick=function(){
   else if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(txt).then(function(){$('msg').textContent='Scores copiés ✔'},function(){$('msg').textContent=txt})}
   else{$('msg').textContent=txt}
 };
-if(S.started&&S.id===undefined){S.id=neuf();save()} // partie commencée avec la version 0.2
+if(ancienne){
+  /* En 0.2 la cible n'arrêtait pas la partie : si elle est déjà dépassée, on la retire pour laisser jouer. */
+  if(S.target!=null&&(S.target<=0||(S.started&&bilan().gagne.length)))S.target=null;
+  if(S.started)S.id=neuf();
+  save();
+}
 show();
 })();
 </script>

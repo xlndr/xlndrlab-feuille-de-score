@@ -44,6 +44,23 @@ async function v1(nav, SITE, nom) {
   await p.click('#newgame'); await p.selectOption('#preset', 'belote'); await p.click('#start');
   await manche(1010, 1010); assert.strictEqual(await texte('#winner'), ''); await manche(20, 0); assert.match(await texte('#winner'), /Ana gagne/);
   await p.reload(); assert.match(await texte('#winner'), /Ana gagne/); assert.strictEqual((await histo()).length, 2, 'pas de doublon au retour');
+  // pétanque : fin à 13, pas avant ; effacer l'historique en cours de partie n'empêche pas de l'enregistrer
+  await p.click('#newgame'); await p.selectOption('#preset', 'petanque'); await p.click('#start');
+  await manche(12, 0); assert.strictEqual(await texte('#winner'), '');
+  await p.click('#histbox summary'); await p.click('#wipe'); await manche(1, 0); assert.match(await texte('#winner'), /Ana gagne/); assert.strictEqual((await histo()).length, 1);
+  // « le moins de points » : la cible arrête la partie, le plus petit gagne ; un prénom reste un texte
+  await p.click('#newgame'); await p.selectOption('#preset', 'libre'); await noms('constructor', '<img src=x>'); await p.selectOption('#mode', 'low'); await p.fill('#target', '10'); await p.click('#start');
+  await manche(2, 10); assert.match(await texte('#winner'), /constructor gagne/);
+  assert.match(await texte('#wins'), /constructor : 1 victoire/); assert.match(await texte('#games'), /<img src=x>/); assert.strictEqual(await p.locator('#histbox img').count(), 0);
+  // Mölkky : « Annuler » retire la manche gagnante, même suivie de manches devenues sans effet
+  await p.click('#newgame'); await p.selectOption('#preset', 'molkky'); await noms('Ana', 'Bob'); await p.click('#start');
+  await manche(40, 0); await manche(5, 5); await manche(5, 5); await p.click('[data-ed="0"]'); await p.fill('#e0', '50'); await p.click('#entok');
+  await p.click('#undo'); assert.strictEqual(await p.locator('[data-ed]').count(), 0);
+  // 0.2 avec une cible déjà dépassée : la partie reste jouable, sans victoire ajoutée
+  const avant = (await histo()).length;
+  await p.evaluate(() => localStorage.setItem('xlndr-feuille-score-v1', JSON.stringify({ players: ['Ana', 'Bob'], rounds: [[120, 40]], mode: 'high', target: 100, started: true })));
+  await p.reload(); assert.strictEqual(await texte('#winner'), ''); assert.ok(await p.isEnabled('#newround')); assert.strictEqual((await histo()).length, avant);
+  await p.click('#newround'); await p.fill('#e0', '1'); await p.click('#entok'); await p.click('#finish'); assert.match(await texte('#winner'), /Ana gagne/);
   // effacer l'historique : la partie finie affichée n'y revient pas
   await p.click('#histbox summary'); await p.click('#wipe'); await p.reload(); assert.deepStrictEqual(await histo(), []); assert.ok(await p.isHidden('#histbox'));
   assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'rien ne déborde');
