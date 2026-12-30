@@ -42,6 +42,8 @@ input,select{font:inherit;font-size:1rem;border-radius:12px;border:0;padding:10p
 .pl input{flex:1;min-width:0}
 button,input:not([type=checkbox]),select{min-height:44px}
 button{min-width:44px}
+.row>label{flex:1 1 100%;min-width:0}
+.row>label select{width:100%}
 .hide{display:none!important}
 .board{display:flex;flex-direction:column;gap:8px}
 .p{display:flex;align-items:center;gap:10px;background:var(--card);border-radius:16px;padding:12px 14px}
@@ -59,6 +61,13 @@ th{font-size:.8rem;opacity:.8;overflow:hidden;text-overflow:ellipsis;max-width:7
 .ent button{padding:10px 13px}
 .note{font-size:.85rem;opacity:.8}
 .win{text-align:center;font-size:1.2rem;font-weight:800;background:var(--acc);color:var(--ink);border-radius:16px;padding:14px;margin:10px 0}
+.win .row{justify-content:center;margin-bottom:0}
+.win button{background:var(--btn);color:var(--txt)}
+td button{background:var(--btn);color:var(--txt);padding:6px 8px;border-radius:10px}
+.ent button[aria-pressed=true]{background:var(--acc);color:var(--ink)}
+summary{cursor:pointer;font-weight:700;min-height:44px;line-height:44px}
+.hist{margin:0;padding:0;list-style:none}
+.hist li{padding:8px 0;border-bottom:1px solid #fff2;overflow-wrap:anywhere}
 </style>
 </head>
 <body>
@@ -73,8 +82,17 @@ th{font-size:.8rem;opacity:.8;overflow:hidden;text-overflow:ellipsis;max-width:7
   </div>
   <div class="card">
     <h2>Règle</h2>
-    <div class="row"><label>Qui gagne ? <select id="mode"><option value="high">Le plus de points</option><option value="low">Le moins de points</option></select></label></div>
-    <div class="row"><label>Score cible (facultatif) <input id="target" type="number" inputmode="numeric" style="width:6em" placeholder="ex. 100"></label></div>
+    <div class="row"><label>Jeu <select id="preset">
+      <option value="libre">Libre</option>
+      <option value="molkky">Mölkky (50, sinon 25)</option>
+      <option value="petanque">Pétanque (13)</option>
+      <option value="belote">Belote (1000)</option>
+    </select></label></div>
+    <div id="custom">
+      <div class="row"><label>Qui gagne ? <select id="mode"><option value="high">Le plus de points</option><option value="low">Le moins de points</option></select></label></div>
+      <div class="row"><label>Score qui finit la partie (facultatif) <input id="target" type="number" inputmode="numeric" style="width:6em" placeholder="ex. 100"></label></div>
+    </div>
+    <p class="note hide" id="ordre">Range les noms dans l’ordre de jeu : la première personne à 50 gagne.</p>
   </div>
   <div class="row"><button class="grow" id="start">Commencer la partie</button></div>
   <p class="note">Tes prénoms et tes scores restent sur ton téléphone. Pas besoin de compte.</p>
@@ -82,6 +100,7 @@ th{font-size:.8rem;opacity:.8;overflow:hidden;text-overflow:ellipsis;max-width:7
 
 <section id="game" class="hide">
   <div id="winner"></div>
+  <p class="note" id="rule"></p>
   <div class="board" id="board"></div>
   <div class="row"><button class="grow" id="newround">+ Nouvelle manche</button><button class="sec" id="undo">↩ Annuler</button></div>
   <div class="card hide" id="entry">
@@ -91,6 +110,7 @@ th{font-size:.8rem;opacity:.8;overflow:hidden;text-overflow:ellipsis;max-width:7
   </div>
   <h2>Détail par manche</h2>
   <div class="card scroll"><table id="tbl"></table></div>
+  <div class="row"><button class="sec grow" id="finish">🏁 Terminer la partie</button></div>
   <h2>Réglages</h2>
   <div class="row">
     <button class="sec" id="share">📤 Partager</button>
@@ -101,6 +121,14 @@ th{font-size:.8rem;opacity:.8;overflow:hidden;text-overflow:ellipsis;max-width:7
   <p class="note" id="msg"></p>
 </section>
 
+<details class="card hide" id="histbox">
+  <summary>🏆 Victoires et parties terminées</summary>
+  <ul class="hist" id="wins"></ul>
+  <h2>Dernières parties</h2>
+  <ul class="hist" id="games"></ul>
+  <div class="row"><button class="sec" id="wipe">Effacer l’historique</button></div>
+</details>
+
 <div class="row"><button class="sec" data-xs="themes">🎨 Thèmes</button><button class="sec" data-xs="compte" hidden>👤 Compte</button><button class="sec" data-xs="pixous" hidden></button><button class="sec" data-xs="choix">🔒 Mes choix</button></div>
 <div class="row"><button class="sec" data-xs="signaler" style="max-width:100%;white-space:normal;line-height:1.25">📱 Ça marche pas sur mon iPhone</button></div>
 <p class="note"><a href="legal.html" style="color:inherit">Mentions légales et confidentialité</a></p>
@@ -108,91 +136,177 @@ th{font-size:.8rem;opacity:.8;overflow:hidden;text-overflow:ellipsis;max-width:7
 <script>
 (function(){
 'use strict';
-var KEY='xlndr-feuille-score-v1';
-var S=load()||{players:['',''],rounds:[],mode:'high',target:null,started:false};
+var KEY='xlndr-feuille-score-v1',HKEY='xlndr-feuille-score-histo-v1',HMAX=500;
+/* Un jeu tout prêt fixe qui gagne, le score qui finit la partie et, au Mölkky, le retour après dépassement. */
+var JEUX={libre:{nom:'Libre'},molkky:{nom:'Mölkky',mode:'high',target:50,retour:25},petanque:{nom:'Pétanque',mode:'high',target:13},belote:{nom:'Belote',mode:'high',target:1000}};
 var $=function(i){return document.getElementById(i)};
-function load(){try{return JSON.parse(localStorage.getItem(KEY))}catch(e){return null}}
-var memOnly=false;
-function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){memOnly=true;$('msg').textContent='⚠ Sauvegarde impossible sur ce navigateur : les scores seront perdus si tu fermes la page.'}}
-function totals(){return S.players.map(function(_,i){return S.rounds.reduce(function(a,r){return a+(r[i]||0)},0)})}
-function esc(t){var d=document.createElement('div');d.textContent=t;return d.innerHTML}
+function lire(k){try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}}
+function ecrire(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){$('msg').textContent='⚠ Sauvegarde impossible sur ce navigateur : les scores seront perdus si tu fermes la page.'}}
+var S=lire(KEY)||{players:['',''],rounds:[],mode:'high',target:null,started:false};
+var ancienne=!JEUX[S.preset]; // partie commencée avec la version 0.2
+if(ancienne)S.preset='libre';
+var H=lire(HKEY);if(!Array.isArray(H))H=[];
+var edit=null; // numéro de la manche en cours de correction
+function neuf(){return Date.now().toString(36)+Math.random().toString(36).slice(2,6)}
+function save(){ecrire(KEY,S)}
+function mode(){return JEUX[S.preset].mode||S.mode}
+function cible(){return S.preset==='libre'?S.target:JEUX[S.preset].target}
+function esc(t){var d=document.createElement('div');d.textContent=t;return d.innerHTML.replace(/"/g,'&quot;')}
 function nm(i){return S.players[i].trim()||('Joueur '+(i+1))}
+function classer(t,m){return t.map(function(_,i){return i}).sort(function(a,b){return (m==='high'?t[b]-t[a]:t[a]-t[b])||a-b})}
+/* Rejoue toutes les manches : totaux, cases qui ne comptent plus, et vainqueurs (vide tant que la partie continue). */
+function bilan(){
+  var jeu=JEUX[S.preset],c=cible(),m=mode(),t=S.players.map(function(){return 0}),hors={},gagne=[];
+  S.rounds.forEach(function(r,k){
+    t.forEach(function(_,i){
+      if(gagne.length){hors[k+':'+i]=true;return} // au Mölkky, la partie s'arrête au premier 50
+      t[i]+=r[i]||0;
+      if(jeu.retour){if(t[i]>c)t[i]=jeu.retour;else if(t[i]===c)gagne=[i]}
+    });
+  });
+  if(!gagne.length&&S.rounds.length){
+    var idx=classer(t,m),tete=idx.filter(function(i){return t[i]===t[idx[0]]});
+    if(S.done)gagne=tete; // « Terminer la partie » : les ex æquo gagnent ensemble
+    else if(!jeu.retour&&c!=null&&tete.length===1&&t.some(function(v){return v>=c}))gagne=tete;
+  }
+  return {t:t,hors:hors,gagne:gagne};
+}
+/* L'historique suit la partie : ajoutée quand elle finit, retirée si on annule ou corrige. */
+function suivre(b){
+  if(S.started&&S.id===null&&!b.gagne.length){S.id=neuf();save()} // partie rouverte après un effacement de l'historique
+  if(!S.started||!S.id)return;
+  var i=-1;H.forEach(function(g,k){if(g.id===S.id)i=k});
+  if(!b.gagne.length){if(i>=0){H.splice(i,1);ecrire(HKEY,H)}return}
+  var g={id:S.id,date:i>=0?H[i].date:Date.now(),jeu:S.preset,mode:mode(),noms:S.players.map(function(_,k){return nm(k)}),totaux:b.t,gagne:b.gagne,manches:S.rounds.length};
+  if(i>=0)H[i]=g;else H.push(g);
+  H=H.slice(-HMAX);ecrire(HKEY,H);
+}
+function drawHist(){
+  $('histbox').classList.toggle('hide',!H.length);
+  var v=Object.create(null); // un prénom comme « constructor » reste un prénom
+  H.forEach(function(g){g.gagne.forEach(function(i){var n=g.noms[i],k=n.toLowerCase();(v[k]=v[k]||{n:n,v:0}).v++})});
+  $('wins').innerHTML=Object.keys(v).map(function(k){return v[k]}).sort(function(a,b){return b.v-a.v}).map(function(x){return '<li>🏆 <b>'+esc(x.n)+'</b> : '+x.v+' victoire'+(x.v>1?'s':'')+'</li>'}).join('');
+  $('games').innerHTML=H.slice(-10).reverse().map(function(g){
+    var score=classer(g.totaux,g.mode).map(function(i){return esc(g.noms[i])+' '+g.totaux[i]}).join(' · ');
+    return '<li>'+new Date(g.date).toLocaleDateString('fr-FR')+' · '+((JEUX[g.jeu]||JEUX.libre).nom)+'<br>'+score+'</li>';
+  }).join('');
+}
+/* L'écran reste allumé pendant une partie (là où le navigateur sait le faire). */
+var veille=null,demande=false;
+function eveil(oui){
+  if(!navigator.wakeLock)return;
+  if(!oui){if(veille){veille.release().catch(function(){});veille=null}return}
+  if(veille||demande||document.visibilityState!=='visible')return;
+  demande=true;
+  navigator.wakeLock.request('screen').then(function(v){demande=false;veille=v;v.addEventListener('release',function(){if(veille===v)veille=null})},function(){demande=false});
+}
 function show(){
   $('setup').classList.toggle('hide',S.started);
   $('game').classList.toggle('hide',!S.started);
-  S.started?drawGame():drawSetup();
+  if(S.started)drawGame();else{drawSetup();eveil(false)}
+  drawHist();
 }
 function drawSetup(){
   var h='';
-  S.players.forEach(function(p,i){h+='<div class="pl"><input data-i="'+i+'" value="'+esc(p).replace(/"/g,'&quot;')+'" placeholder="Joueur '+(i+1)+'" maxlength="20" autocomplete="off"><button class="sec" data-del="'+i+'" aria-label="Retirer">✕</button></div>'});
+  S.players.forEach(function(p,i){h+='<div class="pl"><input data-i="'+i+'" value="'+esc(p)+'" placeholder="Joueur '+(i+1)+'" maxlength="20" autocomplete="off"><button class="sec" data-del="'+i+'" aria-label="Retirer">✕</button></div>'});
   $('plist').innerHTML=h;
-  $('mode').value=S.mode;$('target').value=S.target==null?'':S.target;
+  $('preset').value=S.preset;$('mode').value=S.mode;$('target').value=S.target==null?'':S.target;
+  $('custom').classList.toggle('hide',S.preset!=='libre');
+  $('ordre').classList.toggle('hide',S.preset!=='molkky');
   $('addp').disabled=S.players.length>=12;
 }
 function drawGame(){
-  var t=totals(),idx=t.map(function(_,i){return i});
-  idx.sort(function(a,b){return S.mode==='high'?t[b]-t[a]:t[a]-t[b]});
-  var medals=['🥇','🥈','🥉'],h='';
+  var b=bilan(),t=b.t,m=mode(),c=cible(),idx=classer(t,m),fini=b.gagne.length>0,h='',rk=[];
+  var medals=['🥇','🥈','🥉'];
+  suivre(b);
+  $('rule').textContent=JEUX[S.preset].nom+' · '+(m==='high'?'le plus de points gagne':'le moins de points gagne')+(c!=null?' · fin à '+c:'');
+  idx.forEach(function(i,r){rk[r]=(r>0&&t[idx[r-1]]===t[i])?rk[r-1]:r});
   idx.forEach(function(i,r){
-
-  });
-  var rk=[];idx.forEach(function(i,r){rk[r]=(r>0&&t[idx[r-1]]===t[i])?rk[r-1]:r});
-  h='';
-  idx.forEach(function(i,r){
-    var lead=S.rounds.length&&rk[r]===0;
+    var lead=S.rounds.length&&(fini?b.gagne.indexOf(i)>=0:rk[r]===0);
     h+='<div class="p'+(lead?' lead':'')+'"><div class="rk">'+(rk[r]<3?medals[rk[r]]:(rk[r]+1))+'</div><div class="nm">'+esc(nm(i))+'</div><div class="sc">'+t[i]+'</div></div>';
   });
   $('board').innerHTML=h;
-  var w='';
-  if(S.target!=null&&S.rounds.length){
-    var hit=t.some(function(v){return v>=S.target});
-    if(hit){var best=idx[0];w='<div class="win">🎉 Cible de '+S.target+' atteinte · '+esc(nm(best))+' est en tête avec '+t[best]+'</div>'}
-  }
-  $('winner').innerHTML=w;
+  $('winner').innerHTML=fini?'<div class="win">🎉 '+b.gagne.map(function(i){return esc(nm(i))}).join(' et ')+(b.gagne.length>1?' gagnent !':' gagne !')+
+    '<div class="row"><button data-act="revanche">🔁 Revanche</button>'+(S.done?'<button data-act="reprendre">Reprendre la partie</button>':'')+'</div></div>':'';
   var th='<tr><th>#</th>'+S.players.map(function(_,i){return '<th>'+esc(nm(i))+'</th>'}).join('')+'</tr>';
-  S.rounds.forEach(function(r,k){th+='<tr><td>'+(k+1)+'</td>'+S.players.map(function(_,i){return '<td>'+(r[i]||0)+'</td>'}).join('')+'</tr>'});
+  S.rounds.forEach(function(r,k){th+='<tr><td><button data-ed="'+k+'" aria-label="Corriger la manche '+(k+1)+'">✏️ '+(k+1)+'</button></td>'+S.players.map(function(_,i){return '<td>'+(b.hors[k+':'+i]?'–':(r[i]||0))+'</td>'}).join('')+'</tr>'});
   th+='<tr><th>Total</th>'+t.map(function(v){return '<th style="opacity:1;font-size:1rem">'+v+'</th>'}).join('')+'</tr>';
   $('tbl').innerHTML=th;
   $('undo').disabled=!S.rounds.length;
+  $('newround').disabled=fini;
+  $('finish').classList.toggle('hide',fini||!S.rounds.length);
+  eveil(!fini);
 }
-function openEntry(){
-  var h='';
-  S.players.forEach(function(_,i){h+='<div class="ent"><label for="e'+i+'">'+esc(nm(i))+'</label><button class="sec" data-sg="'+i+'">±</button><input id="e'+i+'" type="number" inputmode="numeric" placeholder="0"></div>'});
-  $('entlist').innerHTML=h;$('enttitle').textContent='Manche '+(S.rounds.length+1);
+function openEntry(k){
+  edit=typeof k==='number'?k:null;
+  var h='',r=edit===null?null:S.rounds[edit];
+  S.players.forEach(function(_,i){
+    var v=r?(r[i]||0):null,neg=v<0;
+    h+='<div class="ent"><label for="e'+i+'">'+esc(nm(i))+'</label><button class="sec" data-sg="'+i+'" aria-label="Score négatif" aria-pressed="'+neg+'">'+(neg?'−':'±')+'</button><input id="e'+i+'" type="number" inputmode="numeric" placeholder="0" value="'+(v?Math.abs(v):'')+'"></div>';
+  });
+  $('entlist').innerHTML=h;$('enttitle').textContent=edit===null?'Manche '+(S.rounds.length+1):'Corriger la manche '+(edit+1);
   $('entry').classList.remove('hide');$('newround').classList.add('hide');
   var f=$('e0');if(f)f.focus();
+  if(edit!==null)$('entry').scrollIntoView({block:'nearest'});
 }
-function closeEntry(){$('entry').classList.add('hide');$('newround').classList.remove('hide')}
+function closeEntry(){edit=null;$('entry').classList.add('hide');$('newround').classList.remove('hide')}
+function lancer(){S.rounds=[];S.done=false;S.id=neuf();save();closeEntry();LB('parties');show()}
 document.addEventListener('click',function(e){
   var b=e.target.closest('button');if(!b)return;
   if(b.dataset.del!==undefined){S.players.splice(+b.dataset.del,1);while(S.players.length<2)S.players.push('');save();drawSetup()}
-  if(b.dataset.sg!==undefined){var el=$('e'+b.dataset.sg);var v=el.value;el.value=v?String(-Number(v)):'-';if(v===''){el.value=''}}
+  /* Le clavier numérique de l'iPhone n'a pas de signe moins : le bouton le retient à part. */
+  if(b.dataset.sg!==undefined){var neg=b.getAttribute('aria-pressed')!=='true';b.setAttribute('aria-pressed',neg);b.textContent=neg?'−':'±'}
+  if(b.dataset.ed!==undefined)openEntry(+b.dataset.ed);
+  if(b.dataset.act==='revanche')lancer();
+  if(b.dataset.act==='reprendre'){S.done=false;save();drawGame();drawHist()}
 });
 document.addEventListener('input',function(e){if(e.target.dataset&&e.target.dataset.i!==undefined){S.players[+e.target.dataset.i]=e.target.value;save()}});
 $('addp').onclick=function(){S.players.push('');save();drawSetup()};
+$('preset').onchange=function(){S.preset=this.value;save();drawSetup()};
 $('mode').onchange=function(){S.mode=this.value;save()};
-$('target').onchange=function(){var v=parseInt(this.value,10);S.target=isNaN(v)?null:v;save()};
-$('start').onclick=function(){S.started=true;S.rounds=[];save();LB('parties');show()};
-$('newround').onclick=openEntry;
+$('target').onchange=function(){var v=parseInt(this.value,10);S.target=v>0?v:null;this.value=S.target==null?'':S.target;save()};
+$('start').onclick=function(){S.started=true;lancer()};
+$('newround').onclick=function(){openEntry()};
 $('entno').onclick=closeEntry;
 $('entok').onclick=function(){
-  var r=S.players.map(function(_,i){var v=parseInt($('e'+i).value,10);return isNaN(v)?0:v});
-  S.rounds.push(r);save();LB('manches');closeEntry();drawGame();
+  var r=S.players.map(function(_,i){
+    var v=parseInt($('e'+i).value,10);if(isNaN(v))return 0;
+    return document.querySelector('[data-sg="'+i+'"]').getAttribute('aria-pressed')==='true'?-Math.abs(v):v;
+  });
+  if(edit===null){S.rounds.push(r);LB('manches')}else S.rounds[edit]=r;
+  save();closeEntry();drawGame();drawHist();
 };
-$('undo').onclick=function(){S.rounds.pop();save();drawGame()};
+$('finish').onclick=function(){if(confirm('Terminer la partie ? La personne en tête gagne.')){S.done=true;save();closeEntry();drawGame();drawHist()}};
+$('undo').onclick=function(){
+  var rouvre=false;
+  if(S.done){S.done=false;rouvre=!bilan().gagne.length}
+  if(!rouvre){
+    var hors=bilan().hors,ignoree=function(k){return S.players.every(function(_,i){return hors[k+':'+i]})};
+    while(S.rounds.length&&ignoree(S.rounds.length-1))S.rounds.pop(); // manches d'après la victoire au Mölkky
+    S.rounds.pop();
+  }
+  save();closeEntry();drawGame();drawHist()};
+$('wipe').onclick=function(){if(confirm('Effacer toutes les victoires et parties terminées de ce téléphone ?')){H=[];ecrire(HKEY,H);if(bilan().gagne.length)S.id=null;save();drawHist()}};
+document.addEventListener('visibilitychange',function(){if(S.started)eveil(!bilan().gagne.length)});
 /* Mode mesure : un thème verrouillé s'essaie le temps de la session. Tout le reste (compte, droits, thèmes, consentement, hors ligne) vient du socle. */
 addEventListener('xs-achat',function(e){if(window.XK&&XK.essayer)XK.essayer(e.detail.id)});
 var LB=function(k,n){try{window.XlndrLabo&&XlndrLabo.compter(k,n)}catch(e){}};
-$('reset').onclick=function(){if(confirm('Remettre les scores à 0 ?')){S.rounds=[];save();drawGame()}};
-$('newgame').onclick=function(){if(confirm('Revenir à la liste des joueur·euses ?')){S.started=false;S.rounds=[];save();show()}};
+$('reset').onclick=function(){if(confirm('Remettre les scores à 0 ?'))lancer()};
+$('newgame').onclick=function(){if(confirm('Revenir à la liste des joueur·euses ?')){S.started=false;S.done=false;S.rounds=[];save();closeEntry();show()}};
 $('share').onclick=function(){
-  var t=totals(),idx=t.map(function(_,i){return i}).sort(function(a,b){return S.mode==='high'?t[b]-t[a]:t[a]-t[b]});
-  var txt='📝 Scores ('+S.rounds.length+' manches)\n'+idx.map(function(i,r){return (r+1)+'. '+nm(i)+' : '+t[i]}).join('\n');
+  var b=bilan(),t=b.t,idx=classer(t,mode());
+  var txt='📝 Scores · '+JEUX[S.preset].nom+' ('+S.rounds.length+' manche'+(S.rounds.length>1?'s':'')+')\n'+idx.map(function(i,r){return (r+1)+'. '+nm(i)+' : '+t[i]+(b.gagne.indexOf(i)>=0?' 🏆':'')}).join('\n');
   LB('partages');
   if(navigator.share){navigator.share({text:txt}).catch(function(){})}
   else if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(txt).then(function(){$('msg').textContent='Scores copiés ✔'},function(){$('msg').textContent=txt})}
   else{$('msg').textContent=txt}
 };
+if(ancienne){
+  /* En 0.2 la cible n'arrêtait pas la partie : si elle est déjà dépassée, on la retire pour laisser jouer. */
+  if(S.target!=null&&(S.target<=0||(S.started&&bilan().gagne.length)))S.target=null;
+  if(S.started)S.id=neuf();
+  save();
+}
 show();
 })();
 </script>
