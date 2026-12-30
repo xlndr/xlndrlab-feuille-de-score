@@ -1,9 +1,54 @@
 // Feuille de score dans la vraie page, gabarits iPhone et Android : partie, consentement, thèmes, hors ligne, droits donnés.
 // Usage : node test/navigateur.cjs
+// La fonction v1() vérifie les jeux tout prêts, la fin de partie, la correction, l'historique et la reprise d'une partie 0.2.
 const pw = require('playwright'), { devices } = pw, MOTEUR = process.env.MOTEUR || 'chromium'; // MOTEUR=webkit : le moteur de Safari
 const http = require('node:http'), fs = require('node:fs'), path = require('node:path'), assert = require('node:assert');
 const web = path.join(__dirname, '..', 'www'), types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.png': 'image/png' };
 const site = http.createServer((q, r) => { const f = path.join(web, decodeURIComponent(q.url.split('?')[0]).replace(/\/$/, '/index.html')); if (!f.startsWith(web) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) { r.writeHead(404); return r.end(); } r.writeHead(200, { 'content-type': types[path.extname(f)] || 'application/octet-stream' }); fs.createReadStream(f).pipe(r); });
+async function v1(nav, SITE, nom) {
+  const ctx = await nav.newContext({ ...devices[nom] }), errs = [];
+  await ctx.route(u => !String(u).startsWith(SITE), r => r.abort());
+  const p = await ctx.newPage(); p.on('pageerror', e => errs.push(e.message)); p.on('dialog', d => d.accept());
+  const texte = s => p.textContent(s);
+  const manche = async (...v) => { await p.click('#newround'); for (const [i, x] of v.entries()) { if (x < 0) await p.click(`[data-sg="${i}"]`); await p.fill('#e' + i, String(Math.abs(x))); } await p.click('#entok'); };
+  const noms = async (...n) => { for (const [i, x] of n.entries()) await p.locator('#plist input').nth(i).fill(x); };
+  const histo = () => p.evaluate(() => JSON.parse(localStorage.getItem('xlndr-feuille-score-histo-v1') || '[]'));
+  // une partie commencée avec la 0.2.1 est reprise telle quelle
+  await p.goto(SITE + '/');
+  await p.evaluate(() => localStorage.setItem('xlndr-feuille-score-v1', JSON.stringify({ players: ['Ana', 'Bob'], rounds: [[4, 9], [1, -2]], mode: 'low', target: null, started: true })));
+  await p.reload(); await p.click('#xc-r');
+  const tient = async ou => assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'rien ne déborde : ' + ou);
+  await tient('partie reprise');
+  assert.match(await texte('#board'), /Ana5.*Bob7/s); assert.match(await texte('#rule'), /Libre · le moins/); assert.deepStrictEqual(await histo(), []);
+  // Mölkky : dépassement → 25, puis le premier à 50 pile arrête la partie
+  await p.click('#newgame'); await tient('réglages'); await p.selectOption('#preset', 'molkky'); assert.ok(await p.isHidden('#custom')); await noms('Ana', 'Bob'); await p.click('#start');
+  await manche(48, 40); await manche(12, 0); assert.match(await texte('#board'), /Bob40.*Ana25/s, 'retour à 25');
+  await manche(25, 9); assert.match(await texte('#winner'), /Ana gagne/); assert.match(await texte('#board'), /Ana50.*Bob40/s, 'Bob ne joue plus après le 50');
+  assert.ok(await p.isDisabled('#newround')); assert.strictEqual((await histo()).length, 1);
+  await p.click('#undo'); assert.strictEqual(await texte('#winner'), ''); assert.strictEqual((await histo()).length, 0, 'annuler retire de l’historique');
+  await manche(25, 9);
+  // correction d'une manche : la partie se rouvre et l'historique suit
+  await p.click('[data-ed="1"]'); assert.strictEqual(await p.inputValue('#e0'), '12'); await p.fill('#e0', '1'); await p.click('#entok');
+  assert.match(await texte('#board'), /Ana25/); assert.strictEqual((await histo()).length, 0, '49 puis +25 : retour à 25');
+  await p.click('[data-ed="2"]'); await p.fill('#e0', '1'); await p.click('#entok'); assert.match(await texte('#winner'), /Ana gagne/);
+  assert.strictEqual((await histo()).length, 1);
+  // revanche : mêmes joueur·euses à zéro, la victoire reste
+  await p.click('[data-act=revanche]'); assert.match(await texte('#board'), /Ana0/); assert.match(await texte('#wins'), /Ana : 1 victoire/);
+  // partie libre : score négatif, arrêt à la main avec ex æquo, reprise
+  await p.click('#newgame'); await p.selectOption('#preset', 'libre'); await p.selectOption('#mode', 'high'); await p.click('#start');
+  await manche(-3, 5); assert.match(await texte('#board'), /Bob5.*Ana-3/s, 'négatif');
+  await p.click('[data-ed="0"]'); assert.strictEqual(await texte('[data-sg="0"]'), '−'); assert.strictEqual(await p.inputValue('#e0'), '3'); await p.fill('#e0', '0'); await p.click('#entok');
+  await manche(5, 0); await p.click('#finish'); assert.match(await texte('#winner'), /Ana et Bob gagnent/);
+  await p.click('[data-act=reprendre]'); assert.strictEqual(await texte('#winner'), ''); assert.strictEqual((await histo()).length, 1);
+  // belote : égalité au-dessus de 1000, on continue
+  await p.click('#newgame'); await p.selectOption('#preset', 'belote'); await p.click('#start');
+  await manche(1010, 1010); assert.strictEqual(await texte('#winner'), ''); await manche(20, 0); assert.match(await texte('#winner'), /Ana gagne/);
+  await p.reload(); assert.match(await texte('#winner'), /Ana gagne/); assert.strictEqual((await histo()).length, 2, 'pas de doublon au retour');
+  // effacer l'historique : la partie finie affichée n'y revient pas
+  await p.click('#histbox summary'); await p.click('#wipe'); await p.reload(); assert.deepStrictEqual(await histo(), []); assert.ok(await p.isHidden('#histbox'));
+  assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'rien ne déborde');
+  assert.deepStrictEqual(errs.filter(m => !/due to access control checks/.test(m)), [], nom + ' v1'); await ctx.close();
+}
 (async () => {
   await new Promise(r => site.listen(0, '127.0.0.1', r)); const SITE = 'http://127.0.0.1:' + site.address().port, nav = await pw[MOTEUR].launch();
   try {
@@ -41,6 +86,7 @@ const site = http.createServer((q, r) => { const f = path.join(web, decodeURICom
       await p.reload(); await pret(); assert.match(await p.textContent('#board'), /Ana12/, 'partie gardée hors ligne');
       await new Promise(r => site.listen(port, '127.0.0.1', r));
       assert.ok(!dehors.some(x => /donnees/.test(x)), 'aucune mesure envoyée'); assert.deepStrictEqual(errs.filter(m => !(MOTEUR === 'webkit' && /due to access control checks/.test(m))), [], nom); /* WebKit signale comme erreur la requête bloquée par ce test (serveur coupé, comptes xlndr lab bloqués) lancée quand la page se met en veille (socle 1.15) : sans conséquence, l'app rattrape l'erreur */ await ctx.close(); console.log('✅', MOTEUR, nom);
+      await v1(nav, SITE, nom); console.log('✅', MOTEUR, nom, 'v1');
     }
   } finally { await nav.close(); site.close(); }
 })().catch(e => { console.error('ÉCHEC', e.stack); process.exitCode = 1; site.close(); });

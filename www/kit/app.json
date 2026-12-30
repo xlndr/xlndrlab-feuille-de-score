@@ -2,7 +2,7 @@
  "format": "xlndr-app/v1",
  "app": "feuille-de-score",
  "nom": "Feuille de score",
- "version": "0.2.1",
+ "version": "1.0.0",
  "adresse": "feuille-de-score.xlndrlab.online",
  "origines": [
   "https://feuille-de-score.xlndrlab.online"
