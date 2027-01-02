@@ -10,13 +10,15 @@
  "theme": "feuille-de-score",
  "accent": "#ffb703",
  "consentement": 1,
- "options": [
-  "signalement"
- ],
+ "options": ["signalement"],
  "migration": 1765880000,
  "exceptions": [],
  "passe": {
   "ordre": 4
  },
- "version_depart": "0.2.0"
+ "version_depart": "0.2.0",
+ "lab": {
+  "visible": false,
+  "avis": true
+ }
 }
